@@ -91,6 +91,10 @@ Windows 双击 `start.cmd`。没有 npm 依赖，不需要构建。
 
 - DSH 会话（`~/.dsh/sessions/**/session.v4.jsonl.zstd`，逐帧 zstd 解）
 - 抖音私信的本地记忆（`~/.dsh/douyin-duty/memory/*.json`）
+- **Aurabot**（`~/.dsh/plugins-data/aurabot/`）：
+  - `chatlog/*.jsonl` —— QQ 对话
+  - `memories.json` —— 它自己抽的记忆条目
+  - `douyin.json` —— 抖音私信历史
 - 手动导入（`inbox/`）
 
 **隐私**：服务只监听 `127.0.0.1`，不联网、不上传；除聊天记录外不读任何东西。

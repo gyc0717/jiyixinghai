@@ -44,6 +44,7 @@ const SOURCES = {
   dsh: { id: 'dsh', name: 'DSH 会话', color: [0.42, 0.78, 1.0], hint: '在这台电脑上和我聊过的每一次' },
   douyin: { id: 'douyin', name: '抖音私信', color: [1.0, 0.55, 0.82], hint: '抖音里的对话框' },
   qq: { id: 'qq', name: 'QQ', color: [1.0, 0.82, 0.4], hint: 'QQ 里的对话' },
+  aura: { id: 'aura', name: 'Aurabot 记忆', color: [0.66, 0.86, 1.0], hint: 'Aurabot 自己记下来的条目' },
   inbox: { id: 'inbox', name: '导入', color: [0.62, 1.0, 0.72], hint: '手动放进 data/inbox 的记录' },
 };
 
@@ -271,6 +272,118 @@ function readDouyinMemory() {
   return units;
 }
 
+// ---------------------------------------------------------------- 源：Aurabot
+//
+// Aurabot 把东西存在 ~/.dsh/plugins-data/aurabot/：
+//   chatlog/*.jsonl   一天一个，{t, chatId, who, text}，who === 'bot' 是它自己
+//   memories.json     它自己抽出来的记忆条目
+//   douyin.json       抖音私信历史（history[]）
+
+const AURA_DIR = path.join(HOME, '.dsh', 'plugins-data', 'aurabot');
+
+/** QQ：把「对方说的话」攒起来，等它回一句，合成一颗星 */
+function readAurabotChat() {
+  const dir = path.join(AURA_DIR, 'chatlog');
+  if (!fs.existsSync(dir)) return [];
+
+  const byChat = new Map();
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort(); } catch { return []; }
+
+  for (const f of files) {
+    let text = '';
+    try { text = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; }
+    for (const line of text.split('\n')) {
+      const s = line.trim();
+      if (!s) continue;
+      let m;
+      try { m = JSON.parse(s); } catch { continue; }
+      const t = Number(m.t) || 0;
+      const body = String(m.text || '').trim();
+      if (!t || !body) continue;
+      if (body === '[sticker]' || body === '[图片]') continue;
+      const chatId = String(m.chatId || m.uid || 'qq');
+      if (!byChat.has(chatId)) byChat.set(chatId, []);
+      byChat.get(chatId).push({ t, body, mine: m.who === 'bot' });
+    }
+  }
+
+  const units = [];
+  for (const [chatId, msgs] of byChat) {
+    msgs.sort((a, b) => a.t - b.t);
+    const who = chatId.replace(/^(private|group):/, '');
+    let buffer = [];
+    const flush = (reply, at) => {
+      if (!buffer.length) return;
+      const text = buffer.join(' / ').slice(0, 600);
+      units.push({
+        id: `qq:${chatId}:${at}`,
+        source: 'qq',
+        who,
+        t: at,
+        text,
+        reply: (reply || '').slice(0, 600),
+        sessionTitle: chatId.startsWith('group:') ? `QQ 群 ${who}` : `QQ · ${who}`,
+      });
+      buffer = [];
+    };
+    let lastAt = 0;
+    for (const m of msgs) {
+      if (!m.mine) {
+        if (!buffer.length) lastAt = m.t;
+        buffer.push(m.body);
+      } else {
+        flush(m.body, lastAt || m.t);
+      }
+    }
+    flush('', lastAt);
+  }
+  return units;
+}
+
+/** Aurabot 自己抽的记忆条目 —— 已经是短句了，直接当星 */
+function readAurabotMemories() {
+  const f = path.join(AURA_DIR, 'memories.json');
+  if (!fs.existsSync(f)) return [];
+  try {
+    const doc = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const items = Array.isArray(doc) ? doc : doc.items || [];
+    return items
+      .filter((i) => i && i.text && i.at)
+      .map((i) => ({
+        id: 'aura:' + (i.id || i.at),
+        source: 'aura',
+        who: i.aboutName || 'Aurabot',
+        t: Number(i.at),
+        text: String(i.text).slice(0, 600),
+        reply: '',
+        sessionTitle: (Array.isArray(i.tags) && i.tags[0]) || 'Aurabot 记忆',
+      }));
+  } catch { return []; }
+}
+
+/** 抖音私信历史（Aurabot 记的那份） */
+function readAurabotDouyin() {
+  const f = path.join(AURA_DIR, 'douyin.json');
+  if (!fs.existsSync(f)) return [];
+  try {
+    const doc = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const hist = Array.isArray(doc.history) ? doc.history : [];
+    const nick = (doc.account && doc.account.nickname) || '抖音';
+    return hist
+      .filter((h) => h && h.text && h.at)
+      .map((h) => ({
+        id: 'aura-dy:' + h.at,
+        source: 'douyin',
+        who: nick,
+        t: Number(h.at),
+        text: String(h.text).slice(0, 600),
+        reply: '',
+        sessionTitle: '抖音 · ' + nick,
+      }));
+  } catch { return []; }
+}
+
 // ---------------------------------------------------------------- 源：导入（QQ / 任意导出）
 
 /** 支持两种形状：{messages:[{t|time, from|role, text|content}]} 或 [{...}, ...] */
@@ -475,7 +588,14 @@ function readPrevSlots() {
 
 function build() {
   const started = Date.now();
-  const units = [...readDshSessions(), ...readDouyinMemory(), ...readInbox()]
+  const units = [
+    ...readDshSessions(),
+    ...readDouyinMemory(),
+    ...readAurabotChat(),
+    ...readAurabotMemories(),
+    ...readAurabotDouyin(),
+    ...readInbox(),
+  ]
     .filter((u) => u.text && u.text.trim().length >= 4 && u.t > 0)
     .sort((a, b) => a.t - b.t);
 

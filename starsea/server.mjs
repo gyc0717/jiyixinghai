@@ -17,11 +17,15 @@ const PID_FILE = path.join(DATA_DIR, 'server.pid');
 const LOG_FILE = path.join(DATA_DIR, 'launch.log');
 
 const HOME = os.homedir();
+const AURA_DIR = path.join(HOME, '.dsh', 'plugins-data', 'aurabot');
 const WATCH_DIRS = [
   path.join(HOME, '.dsh', 'sessions'),
   path.join(HOME, '.dsh', 'douyin-duty', 'memory'),
   path.join(DATA_DIR, 'inbox'),
+  path.join(AURA_DIR, 'chatlog'),
 ];
+// 这些目录只看自己这一层（Aurabot 根目录下有几千个浏览器缓存文件，不能递归）
+const WATCH_FLAT = [AURA_DIR];
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -75,6 +79,14 @@ function watchSources() {
     try {
       if (!fs.existsSync(dir)) continue;
       fs.watch(dir, { recursive: true }, () => scheduleRebuild(path.basename(dir)));
+    } catch (e) {
+      note('监听失败（' + dir + '）：' + (e && e.message));
+    }
+  }
+  for (const dir of WATCH_FLAT) {
+    try {
+      if (!fs.existsSync(dir)) continue;
+      fs.watch(dir, { recursive: false }, () => scheduleRebuild('aurabot'));
     } catch (e) {
       note('监听失败（' + dir + '）：' + (e && e.message));
     }
