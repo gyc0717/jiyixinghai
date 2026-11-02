@@ -9,6 +9,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 转一圈约 8.7 分钟。
 const SPIN = 0.012;
 
+// 接口前缀：独立运行时是 /api；被 DSH 内嵌（同源代理）时走 /memory-starsea/api
+const API = location.pathname.startsWith('/memory-starsea') ? '/memory-starsea/api' : '/api';
+
 // ------------------------------------------------------------ 4x4 矩阵
 
 const M4 = {
@@ -480,7 +483,7 @@ const starPos = () => S.data.stars;
 // ------------------------------------------------------------ 加载
 
 async function load(rebuild = false) {
-  const url = rebuild ? '/api/rebuild' : '/api/starsea';
+  const url = rebuild ? API + '/rebuild' : API + '/starsea';
   const res = await fetch(url, { method: rebuild ? 'POST' : 'GET' });
   if (!res.ok) throw new Error('加载失败：' + res.status);
   const data = await res.json();
@@ -573,7 +576,7 @@ function connectLive() {
   if (new URLSearchParams(location.search).has('nolive')) return;
   let es;
   try {
-    es = new EventSource('/api/events');
+    es = new EventSource(API + '/events');
   } catch {
     return;
   }
@@ -583,7 +586,7 @@ function connectLive() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg && msg.type === 'update') {
-      fetch('/api/starsea', { cache: 'no-store' })
+      fetch(API + '/starsea', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (d) applyData(d, true); })
         .catch(() => {});

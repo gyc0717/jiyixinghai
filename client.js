@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
 
     const PAGE_KEY = 'memory-starsea'
     const TARGET = 'http://127.0.0.1:7788/'
+    const EMBED = '/memory-starsea/'   // 插件挂在宿主域下的同源地址
 
     let layout = null
 
@@ -67,6 +68,28 @@ window.__ModuleLoader__.load({
   border-radius:8px;color:inherit;
 }
 [data-mss-row]:hover{background:rgba(127,212,255,.12);}
+
+/* 内嵌模式：整块面板交给 iframe */
+[data-mss-page][data-embed]{
+  padding:0;align-items:stretch;justify-content:flex-start;min-height:0;height:100%;
+}
+[data-mss-page][data-embed]::before{display:none;}
+[data-mss-frame]{
+  flex:1 1 auto;width:100%;min-height:0;border:0;border-radius:14px;background:#02040a;
+  box-shadow:0 20px 60px rgba(0,0,0,.45);
+}
+[data-mss-bar]{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 2px 0;flex:none;
+}
+[data-mss-hint]{font-size:10.5px;letter-spacing:.08em;color:var(--dsw-alias-label-tertiary,#8b93a1);}
+[data-mss-mini]{
+  border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.1));
+  background:transparent;color:inherit;border-radius:999px;
+  padding:4px 12px;font-size:11px;cursor:pointer;font-family:inherit;
+  transition:border-color .2s,color .2s;
+}
+[data-mss-mini]:hover{border-color:rgba(127,212,255,.55);color:#dff1ff;}
 `
 
     function openSea() {
@@ -96,23 +119,27 @@ window.__ModuleLoader__.load({
     }
 
     function Panel() {
+      // 直接内嵌：页面由插件挂在宿主自己的域下（/memory-starsea/），
+      // 与主文档同源，iframe 才不会被 CSP 拦掉。
       return h(
         'div',
-        { 'data-mss-page': '' },
+        { 'data-mss-page': '', 'data-embed': '' },
+        h('iframe', {
+          'data-mss-frame': '',
+          src: EMBED,
+          title: '记忆海',
+          allow: 'clipboard-write',
+        }),
         h(
           'div',
-          { 'data-mss-card': '' },
-          h(Mark),
-          h('h1', { 'data-mss-title': '' }, '记忆星海'),
-          h('p', { 'data-mss-sub': '' }, '把和你聊过的字，摊成一片能漂游的海。'),
-          h('button', { 'data-mss-cta': '', type: 'button', onClick: openSea }, '进入星海', h('span', { 'aria-hidden': 'true' }, '↗')),
-          h(
-            'p',
-            { 'data-mss-note': '' },
-            '在本机浏览器里打开 · 数据不离开这台电脑',
-            h('br'),
-            h('span', { 'data-mss-url': '' }, '127.0.0.1:7788')
-          )
+          { 'data-mss-bar': '' },
+          h('span', { 'data-mss-hint': '' }, '数据只在本机'),
+          h('button', {
+            'data-mss-mini': '',
+            type: 'button',
+            onClick: openSea,
+            title: '用系统浏览器打开（内嵌不显示时的备用）',
+          }, '新窗口 ↗'),
         )
       )
     }
