@@ -312,38 +312,53 @@ function makeDust(n) {
   const seed = new Float32Array(total);
 
   for (let i = 0; i < n; i++) {
-    // 指数盘 + 核球：密度从中心往外连续衰减，边缘慢慢化进黑里
+    // 银河系的三层构成：核球（暖白）、两条对数旋臂、臂间的稀薄盘
+    const roll = Math.random();
     let rad;
-    if (Math.random() < 0.22) {
-      // 核球：最亮那一小坨
-      rad = Math.abs(gauss()) * 3.4;
+    let ang;
+
+    if (roll < 0.16) {
+      // 核球：最亮的那一坨，球状分布
+      rad = Math.abs(gauss()) * 3.2;
+      ang = Math.random() * Math.PI * 2;
+    } else if (roll < 0.93) {
+      // 旋臂：r 越大角偏移越大 —— 这就是对数螺旋
+      rad = 2.2 + Math.pow(Math.random(), 0.72) * 27;
+      const arm = Math.random() < 0.5 ? 0 : Math.PI;
+      // 臂的粗细随半径变宽，再叠一点正态抖动
+      const spread = 0.13 + 0.075 * (rad / 30);
+      ang = arm + Math.log(rad / 2.2) * 2.15 + gauss() * spread;
     } else {
-      // 盘：r = -rd·ln(1-u) 会得到向中心堆积的密度
-      const u = Math.random();
-      rad = Math.min(-8.5 * Math.log(1 - u * 0.982), 34);
+      // 臂间：薄薄一层，把旋臂之间的空隙填一点，但不填满（空隙就是尘埃带）
+      rad = 2 + Math.random() * 29;
+      ang = Math.random() * Math.PI * 2;
     }
 
-    const a = Math.random() * Math.PI * 2;
     // 越外面越薄，整片像一枚压扁的盘子
-    const thick = 1.5 * (1 - 0.6 * (rad / 34));
+    const thick = 1.45 * (1 - 0.6 * (rad / 32));
     const y = (Math.random() - 0.5) * 2 * thick;
 
     // 横向拉宽一点，得到一个明显的椭圆
-    const x = Math.cos(a) * rad * 1.22;
-    const z = Math.sin(a) * rad;
+    const x = Math.cos(ang) * rad * 1.24;
+    const z = Math.sin(ang) * rad;
 
     pos[i * 3] = x;
     pos[i * 3 + 1] = y;
     pos[i * 3 + 2] = z;
 
-    // 颜色：核心偏白，外围偏冷，偶尔一点暖黄
+    // 颜色：核心暖白 → 中段白 → 外圈冷蓝，偶尔一点粉（电离氢区）
     const t = Math.random();
-    const c = rad < 5
-      ? (t < 0.82 ? [0.96, 0.97, 1.0] : [1.0, 0.92, 0.78])
-      : t < 0.62 ? [0.72, 0.80, 1.0] : t < 0.92 ? [0.55, 0.68, 1.0] : [1.0, 0.88, 0.72];
+    let c;
+    if (rad < 4.5) {
+      c = t < 0.7 ? [1.0, 0.95, 0.86] : [1.0, 0.90, 0.74];
+    } else if (rad < 14) {
+      c = t < 0.55 ? [0.94, 0.95, 1.0] : t < 0.9 ? [0.72, 0.82, 1.0] : [1.0, 0.86, 0.86];
+    } else {
+      c = t < 0.55 ? [0.66, 0.78, 1.0] : t < 0.94 ? [0.50, 0.64, 1.0] : [1.0, 0.80, 0.88];
+    }
 
-    const fade = Math.exp(-rad / 11);
-    const a2 = (0.07 + Math.random() * 0.26) * (0.20 + 0.80 * fade);
+    const fade = Math.exp(-rad / 12);
+    const a2 = (0.10 + Math.random() * 0.30) * (0.18 + 0.82 * fade);
     col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; col[i * 4 + 3] = a2;
     size[i] = 0.40 + Math.random() * 0.75 + (Math.random() < 0.015 ? 0.8 : 0);
     seed[i] = Math.random();
@@ -359,7 +374,7 @@ function makeDust(n) {
   return { pos, col, size, seed };
 }
 
-const DUST_N = 36000;
+const DUST_N = 60000;
 const dust = makeDust(DUST_N);
 gl.bindBuffer(gl.ARRAY_BUFFER, bufDustPos);
 gl.bufferData(gl.ARRAY_BUFFER, dust.pos, gl.STATIC_DRAW);
@@ -465,8 +480,8 @@ const S = {
   cursorWin: 0,
   lastInput: performance.now(),
   // 俯角压低：远看是一条横着铺开的星带，而不是一盘站着的圆盘
-  cam: { yaw: 0.45, pitch: 0.16, dist: 96, target: [0, 0, 0] },
-  camTo: { yaw: 0.45, pitch: 0.16, dist: 96, target: [0, 0, 0] },
+  cam: { yaw: 0.45, pitch: 0.46, dist: 96, target: [0, 0, 0] },
+  camTo: { yaw: 0.45, pitch: 0.46, dist: 96, target: [0, 0, 0] },
   flying: false,
   // ?t=秒 可以从指定的时间点开始，方便截图对比
   time: Number(new URLSearchParams(location.search).get('t') || 0) || 0,
@@ -1026,12 +1041,12 @@ function buildStarBuffers(t) {
     const tier = s.tier === undefined ? 1 : s.tier;
     if (tier === 0) {
       r = 1; g = 0.985; b = 0.94;
-      size *= 1.5;
-      a = Math.min(1, a + 0.25);
+      size *= 1.25;
+      a = Math.min(1, a + 0.2);
     } else if (tier === 2) {
-      r *= 0.58; g *= 0.62; b *= 0.78;
-      size *= 0.82;
-      a *= 0.72;
+      r *= 0.42; g *= 0.50; b *= 0.80;
+      size *= 0.44;
+      a *= 0.20;
     }
 
     if (!visible(s)) a *= 0.07;
@@ -1116,8 +1131,8 @@ function buildStarBuffers(t) {
     const sa = S.stars[a], sb = S.stars[b];
     if (!sa || !sb) continue;
     const isSel = S.selected === a || S.selected === b;
-    let alpha = kind === 'semantic' ? 0.045 : 0.022;
-    if (isSel) alpha = 0.5;
+    let alpha = kind === 'semantic' ? 0.016 : 0.010;
+    if (isSel) alpha = 0.42;
     else if (S.selected >= 0) alpha *= 0.35;
     // 跨得太远的连线淡下去，不然像画了条直线穿屏
     const dist = Math.hypot(F[a * 3] - F[b * 3], F[a * 3 + 1] - F[b * 3 + 1], F[a * 3 + 2] - F[b * 3 + 2]);

@@ -628,15 +628,26 @@ function build() {
     [5.6, 12.6],   // 普通
     [13.2, 22.0],  // 归档
   ];
-  const GOLD = 2.399963229728653;
 
-  const slotAngle = (tier, k) => k * GOLD + tier * 0.7;
-  const slotPos = (tier, k) => {
+  // 槽位不再摊成同心圆，而是长在两条对数旋臂上 ——
+  // 这样记忆星和星尘落在同一套臂里，远看才是银河，不是一盘蚊香。
+  // 半径仍由层级决定，所以「越里越新」照样读得出来。
+  const ARM_TIGHT = 2.15;
+  const slotRad = (tier, k) => {
     const b = BAND[tier];
+    return b[0] + (b[1] - b[0]) * Math.sqrt((k + 0.5) / CAP[tier]);
+  };
+  const slotAngle = (tier, k) => {
+    const rad = slotRad(tier, k);
+    const arm = k % 2 ? Math.PI : 0;
+    const jitter = ((hash32('arm' + tier + ':' + k) % 1000) / 1000 - 0.5) * (0.20 + 0.10 * (rad / 30));
+    return arm + Math.log(Math.max(2.2, rad) / 2.2) * ARM_TIGHT + jitter;
+  };
+  const slotPos = (tier, k) => {
+    const rad = slotRad(tier, k);
     const a = slotAngle(tier, k);
-    const rad = b[0] + (b[1] - b[0]) * Math.sqrt((k + 0.5) / CAP[tier]);
     return [
-      Number((Math.cos(a) * rad * 1.15).toFixed(2)),
+      Number((Math.cos(a) * rad * 1.24).toFixed(2)),
       Number((Math.sin(k * 1.7) * 0.55).toFixed(2)),
       Number((Math.sin(a) * rad).toFixed(2)),
     ];
