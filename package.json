@@ -38,11 +38,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gyc0717/dsh-memory-starsea.git"
+    "url": "git+https://github.com/gyc0717/jiyixinghai.git"
   },
-  "homepage": "https://github.com/gyc0717/dsh-memory-starsea#readme",
+  "homepage": "https://github.com/gyc0717/jiyixinghai#readme",
   "bugs": {
-    "url": "https://github.com/gyc0717/dsh-memory-starsea/issues"
+    "url": "https://github.com/gyc0717/jiyixinghai/issues"
   },
   "dsh": {
     "bundle": {

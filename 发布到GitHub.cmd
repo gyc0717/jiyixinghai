@@ -12,12 +12,12 @@ if errorlevel 1 (
 
 echo.
 echo 第一次推送需要先在 GitHub 上建一个空仓库（不要勾选 README / .gitignore）。
-echo 仓库名建议：dsh-memory-starsea
+echo 仓库名建议：jiyixinghai
 echo.
 
 git remote get-url origin >nul 2>nul
 if errorlevel 1 (
-  set /p REPO=粘贴仓库地址（https://github.com/gyc0717/dsh-memory-starsea.git）：
+  set /p REPO=粘贴仓库地址（https://github.com/gyc0717/jiyixinghai.git）：
   if "!REPO!"=="" (
     echo 没填地址，退出。
     pause
